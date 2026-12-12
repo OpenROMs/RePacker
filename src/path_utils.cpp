@@ -74,7 +74,9 @@ fs::path from_generic_string(const std::string& text) { return fs::path(text); }
 
 fs::path safe_join(const fs::path& root, const std::string& relative) {
     fs::path rel = from_generic_string(relative);
-    if (rel.is_absolute()) throw Error("Refusing absolute path inside archive: " + relative);
+    if (rel.is_absolute() || rel.has_root_name() || rel.has_root_directory()) {
+        throw Error("Refusing absolute path inside archive: " + relative);
+    }
     for (const auto& part : rel) {
         if (part == "..") throw Error("Refusing parent traversal in archive path: " + relative);
     }
