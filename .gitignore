@@ -1,0 +1,16 @@
+/build/
+/build-*/
+/.cache/
+/out/
+*.o
+*.a
+*.lib
+*.exe
+*.pdb
+*.ilk
+.DS_Store
+compile_commands.json
+.openhands/
+/stage/
+/dist/
+/smoke/

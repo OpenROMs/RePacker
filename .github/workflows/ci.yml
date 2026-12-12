@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux-x86_64
+            exe: repacker
+          - os: ubuntu-24.04-arm
+            name: linux-arm64
+            exe: repacker
+          - os: macos-15-intel
+            name: macos-x86_64
+            exe: repacker
+          - os: macos-14
+            name: macos-arm64
+            exe: repacker
+          - os: windows-latest
+            name: windows-x86_64
+            exe: repacker.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Locate binary
+        shell: bash
+        run: |
+          BIN=$(find build -type f -name "${{ matrix.exe }}" | head -n 1)
+          test -n "$BIN"
+          echo "REPACKER_BIN=$BIN" >> "$GITHUB_ENV"
+
+      - name: Dependency check (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          ldd "$REPACKER_BIN"
+          if ldd "$REPACKER_BIN" | grep -q "not found"; then
+            echo "Missing shared libraries" >&2
+            exit 1
+          fi
+
+      - name: Dependency check (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: otool -L "$REPACKER_BIN"
+
+      - name: Dependency check (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = Get-ChildItem build -Recurse -Filter repacker.exe | Select-Object -First 1
+          $dumpbin = Get-Command dumpbin.exe -ErrorAction SilentlyContinue
+          if ($dumpbin) { & $dumpbin.Source /DEPENDENTS $bin.FullName }
+          else { Write-Host "dumpbin is not on PATH; skipping dependency listing" }
+
+      - name: CLI smoke test
+        shell: bash
+        run: |
+          "$REPACKER_BIN" --version
+          mkdir -p smoke/disc
+          printf 'BOOT = cdrom:\\SLUS_000.01;1\r\n' > smoke/disc/SYSTEM.CNF
+          "$REPACKER_BIN" detect smoke/disc --json
+          "$REPACKER_BIN" detect smoke/disc | grep -q "PS1"
