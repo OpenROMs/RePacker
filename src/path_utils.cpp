@@ -11,27 +11,27 @@ namespace repacker {
 
 std::string read_text_file(const fs::path& path) {
     std::ifstream stream(path, std::ios::binary);
-    if (!stream) throw Error("Cannot open file for reading: " + path.string());
+    if (!stream) throw Error("Cannot open file for reading: " + path.u8string());
     std::ostringstream buffer;
     buffer << stream.rdbuf();
-    if (!stream && !stream.eof()) throw Error("Failed to read file: " + path.string());
+    if (!stream && !stream.eof()) throw Error("Failed to read file: " + path.u8string());
     return buffer.str();
 }
 
 void write_text_file(const fs::path& path, const std::string& text) {
     if (path.has_parent_path()) ensure_directory(path.parent_path());
     std::ofstream stream(path, std::ios::binary | std::ios::trunc);
-    if (!stream) throw Error("Cannot open file for writing: " + path.string());
+    if (!stream) throw Error("Cannot open file for writing: " + path.u8string());
     stream.write(text.data(), static_cast<std::streamsize>(text.size()));
     stream.flush();
-    if (!stream) throw Error("Failed to write file: " + path.string());
+    if (!stream) throw Error("Failed to write file: " + path.u8string());
 }
 
 void ensure_directory(const fs::path& path) {
     std::error_code error;
     fs::create_directories(path, error);
     if (error && !fs::is_directory(path)) {
-        throw Error("Cannot create directory " + path.string() + ": " + error.message());
+        throw Error("Cannot create directory " + path.u8string() + ": " + error.message());
     }
 }
 
@@ -44,13 +44,13 @@ std::vector<fs::path> list_directory(const fs::path& path) {
     std::vector<fs::path> entries;
     std::error_code error;
     for (fs::directory_iterator it(path, error), end; it != end; it.increment(error)) {
-        if (error) throw Error("Cannot list directory " + path.string() + ": " + error.message());
+        if (error) throw Error("Cannot list directory " + path.u8string() + ": " + error.message());
         entries.push_back(it->path());
     }
-    if (error) throw Error("Cannot list directory " + path.string() + ": " + error.message());
+    if (error) throw Error("Cannot list directory " + path.u8string() + ": " + error.message());
     std::sort(entries.begin(), entries.end(),
               [](const fs::path& a, const fs::path& b) {
-                  return a.filename().generic_string() < b.filename().generic_string();
+                  return a.filename().u8string() < b.filename().u8string();
               });
     return entries;
 }
@@ -58,13 +58,13 @@ std::vector<fs::path> list_directory(const fs::path& path) {
 void remove_directory_tree(const fs::path& path) {
     std::error_code error;
     fs::remove_all(path, error);
-    if (error) throw Error("Cannot remove " + path.string() + ": " + error.message());
+    if (error) throw Error("Cannot remove " + path.u8string() + ": " + error.message());
 }
 
 std::uint64_t file_size(const fs::path& path) {
     std::error_code error;
     const auto size = fs::file_size(path, error);
-    if (error) throw Error("Cannot stat " + path.string() + ": " + error.message());
+    if (error) throw Error("Cannot stat " + path.u8string() + ": " + error.message());
     return static_cast<std::uint64_t>(size);
 }
 
