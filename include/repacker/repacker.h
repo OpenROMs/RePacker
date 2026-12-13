@@ -14,7 +14,7 @@ namespace repacker {
 struct OperationOptions {
     bool force = false;
     bool json = false;
-    std::string byte_order; // reserved for future cartridge formats
+    std::string byte_order; // N64 output order: z64, v64 or n64 (empty preserves input)
     Progress* progress = nullptr;
     Log* log = nullptr;
 };

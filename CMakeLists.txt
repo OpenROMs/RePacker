@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(repacker VERSION 1.0.0 LANGUAGES CXX)
+project(repacker VERSION 1.1.0 LANGUAGES CXX)
 
 option(REPACKER_BUILD_TESTS "Build the Catch2 test suite" ON)
 
@@ -16,6 +16,9 @@ set(REPACKER_SOURCES
     src/path_utils.cpp
     src/fingerprint.cpp
     src/cartridge/nds.cpp
+    src/cartridge/nes.cpp
+    src/cartridge/n64.cpp
+    src/cartridge/megadrive.cpp
     src/disc/iso9660.cpp
     src/disc/xiso.cpp
     src/repacker.cpp
@@ -72,6 +75,10 @@ if(BUILD_TESTING AND REPACKER_BUILD_TESTS)
         tests/test_iso9660.cpp
         tests/test_xiso.cpp
         tests/test_nds.cpp
+        tests/test_nes.cpp
+        tests/test_n64.cpp
+        tests/test_megadrive.cpp
+        tests/test_cartridge_fingerprint.cpp
         tests/test_repacker.cpp
     )
     target_link_libraries(repacker_tests PRIVATE repacker Catch2::Catch2WithMain)

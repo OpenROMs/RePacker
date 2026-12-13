@@ -22,6 +22,9 @@ enum class Console {
     Nintendo3DS,
     Dreamcast,
     Saturn,
+    NES,
+    N64,
+    MegaDrive,
     NDS,
     ISO9660,
     XISO

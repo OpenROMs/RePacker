@@ -29,12 +29,13 @@ void print_usage(std::ostream& out) {
         << "  --force, -f     Replace an existing output directory/file\n"
         << "  --verbose, -v   Extra diagnostics\n"
         << "  --quiet, -q     Suppress human-readable output\n"
-        << "  --order <name>  Reserved for cartridge byte order (z64/v64/n64)\n"
+        << "  --order <name>  N64 output byte order: z64, v64 or n64\n"
         << "  --help, -h      Show this help\n"
         << "  --version, -V   Show the version\n\n"
         << "Supported disc folders: PS1, PS2, PSP, PS3, Xbox, Xbox 360,\n"
         << "  GameCube, Wii, Wii U (Loadiine), 3DS, Dreamcast, Saturn.\n"
-        << "Supported images: ISO9660 (.iso), Xbox XDVDFS (.iso/.xiso), NDS (.nds/.srl).\n"
+        << "Supported images: ISO9660 (.iso), Xbox XDVDFS (.iso/.xiso), NDS (.nds/.srl),\n"
+        << "  NES (.nes), N64 (.z64/.n64/.v64), Mega Drive/Genesis (.md/.gen/.bin).\n"
         << "Progress is written to stderr as 'Progress: XX%' unless --json/--quiet is used.\n";
 }
 

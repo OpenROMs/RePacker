@@ -1,6 +1,9 @@
 #include "repacker/repacker.h"
 
 #include "repacker/cartridge/nds.h"
+#include "repacker/cartridge/nes.h"
+#include "repacker/cartridge/n64.h"
+#include "repacker/cartridge/megadrive.h"
 #include "repacker/disc/iso9660.h"
 #include "repacker/disc/xiso.h"
 #include "repacker/error.h"
@@ -23,6 +26,11 @@ std::vector<std::string> collect_files(const fs::path& root) {
     }
     std::sort(files.begin(), files.end());
     return files;
+}
+
+bool is_cartridge_console(Console console) {
+    return console == Console::NDS || console == Console::NES || console == Console::N64 ||
+           console == Console::MegaDrive;
 }
 
 std::uint64_t total_bytes(const fs::path& root, const std::vector<std::string>& files) {
@@ -117,6 +125,9 @@ OperationResult unpack_path(const fs::path& input, const fs::path& output,
 
     switch (result.detection.console) {
     case Console::NDS: unpack_nds(input, output, options.progress); break;
+    case Console::NES: unpack_nes(input, output, options.progress); break;
+    case Console::N64: unpack_n64(input, output, options.progress); break;
+    case Console::MegaDrive: unpack_megadrive(input, output, options.progress); break;
     case Console::PS1:
     case Console::PS2:
     case Console::PSP:
@@ -135,7 +146,7 @@ OperationResult unpack_path(const fs::path& input, const fs::path& output,
     }
 
     update_repacker_json(output, result.detection, input.filename().string(),
-                         result.detection.console == Console::NDS
+                         is_cartridge_console(result.detection.console)
                              ? ContainerKind::CartridgeFolder
                              : ContainerKind::DiscFolder);
 
@@ -164,6 +175,15 @@ OperationResult pack_path(const fs::path& input, const fs::path& output,
     switch (result.detection.console) {
     case Console::NDS:
         pack_nds(input, output, options.progress);
+        break;
+    case Console::NES:
+        pack_nes(input, output, options.progress);
+        break;
+    case Console::N64:
+        pack_n64(input, output, options.byte_order, options.progress);
+        break;
+    case Console::MegaDrive:
+        pack_megadrive(input, output, options.progress);
         break;
     case Console::PS1:
     case Console::PS2:

@@ -469,7 +469,7 @@ void pack_iso9660(const fs::path& directory, const fs::path& output, Progress* p
     put_padded(image, pvd + 318, 128, read_metadata_string(metadata, "publisher", ""));
     put_padded(image, pvd + 446, 128, "OPENROM REPACKER");
     put_padded(image, pvd + 574, 128,
-               read_metadata_string(metadata, "application", "OPENROM REPACKER 1.0.0"));
+               read_metadata_string(metadata, "application", "OPENROM REPACKER 1.1.0"));
     for (std::size_t offset : {pvd + 702, pvd + 739, pvd + 776}) put_padded(image, offset, 37, "");
     for (std::size_t offset : {pvd + 813, pvd + 830, pvd + 847, pvd + 864}) {
         put_padded(image, offset, 16, "1980010100000000");
