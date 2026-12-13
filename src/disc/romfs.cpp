@@ -126,7 +126,7 @@ Node scan_directory(const fs::path& path, const std::string& name) {
     node.name = name;
     node.name16 = utf8_to_utf16le(name);
     for (const fs::path& entry : list_directory(path)) {
-        const std::string child = entry.filename().string();
+        const std::string child = entry.filename().u8string();
         if (fs::is_directory(entry)) {
             node.dirs.push_back(scan_directory(entry, child));
         } else if (fs::is_regular_file(entry)) {

@@ -68,9 +68,9 @@ std::uint64_t file_size(const fs::path& path) {
     return static_cast<std::uint64_t>(size);
 }
 
-std::string to_generic_string(const fs::path& path) { return path.generic_string(); }
+std::string to_generic_string(const fs::path& path) { return path.u8string(); }
 
-fs::path from_generic_string(const std::string& text) { return fs::path(text); }
+fs::path from_generic_string(const std::string& text) { return fs::u8path(text); }
 
 fs::path safe_join(const fs::path& root, const std::string& relative) {
     fs::path rel = from_generic_string(relative);
