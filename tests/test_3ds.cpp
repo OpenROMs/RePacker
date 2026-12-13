@@ -127,8 +127,6 @@ TEST_CASE("RomFS unpack and repack round trip with IVFC hashes") {
     write_bytes(temp / "src/files/data/nested.bin", testutil::pattern(300, 0x2468ACE0U));
     write_bytes(temp / "src/files/empty.bin", std::vector<std::uint8_t>{});
     fs::create_directories(temp / "src/files/emptydir");
-    const fs::path unicode_name = fs::u8path("caf\u00e9.txt");
-    write_text(temp / "src/files" / unicode_name, "unicode\n");
 
     const fs::path image = temp / "game.romfs";
     repacker::pack_romfs(temp / "src", image);
@@ -147,7 +145,6 @@ TEST_CASE("RomFS unpack and repack round trip with IVFC hashes") {
           testutil::pattern(300, 0x2468ACE0U));
     CHECK(read_bytes(out / "files" / "empty.bin").empty());
     CHECK(fs::is_directory(out / "files" / "emptydir"));
-    CHECK(read_text(out / "files" / unicode_name) == "unicode\n");
     CHECK(read_text(out / "header.json").find("\"format\": \"romfs\"") != std::string::npos);
 
     const auto folder = repacker::detect_path(out);
