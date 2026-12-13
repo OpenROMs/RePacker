@@ -4,8 +4,15 @@
 #include "repacker/cartridge/nes.h"
 #include "repacker/cartridge/n64.h"
 #include "repacker/cartridge/megadrive.h"
+#include "repacker/cartridge/gb.h"
+#include "repacker/cartridge/gba.h"
+#include "repacker/cartridge/snes.h"
 #include "repacker/error.h"
 #include "repacker/path_utils.h"
+#include "repacker/disc/gamecube.h"
+#include "repacker/disc/mode2.h"
+#include "repacker/disc/exefs.h"
+#include "repacker/disc/romfs.h"
 
 #include <algorithm>
 #include <cctype>
@@ -85,6 +92,9 @@ Console console_from_string(const std::string& value) {
     if (code == "3DS" || code == "N3DS" || code == "NINTENDO3DS") return Console::Nintendo3DS;
     if (code == "DREAMCAST" || code == "DC") return Console::Dreamcast;
     if (code == "SATURN") return Console::Saturn;
+    if (code == "GB" || code == "GBC" || code == "GAMEBOY") return Console::GameBoy;
+    if (code == "GBA") return Console::GBA;
+    if (code == "SNES" || code == "SUPERNES" || code == "SFC") return Console::SNES;
     if (code == "NES" || code == "FAMICOM") return Console::NES;
     if (code == "N64" || code == "NINTENDO64") return Console::N64;
     if (code == "MEGADRIVE" || code == "GENESIS" || code == "MD") return Console::MegaDrive;
@@ -116,6 +126,18 @@ DetectionResult detect_folder(const fs::path& path) {
                 consider(best, make_result(Console::NDS, ContainerKind::CartridgeFolder, "nds",
                                            path, 100,
                                            {"header.json describes a Nintendo DS cartridge"}));
+            } else if (format == "gb" || console == Console::GameBoy) {
+                consider(best, make_result(Console::GameBoy, ContainerKind::CartridgeFolder, "gb",
+                                           path, 100,
+                                           {"header.json describes a Game Boy cartridge"}));
+            } else if (format == "gba" || console == Console::GBA) {
+                consider(best, make_result(Console::GBA, ContainerKind::CartridgeFolder, "gba",
+                                           path, 100,
+                                           {"header.json describes a Game Boy Advance cartridge"}));
+            } else if (format == "snes" || console == Console::SNES) {
+                consider(best, make_result(Console::SNES, ContainerKind::CartridgeFolder, "snes",
+                                           path, 100,
+                                           {"header.json describes a SNES cartridge"}));
             } else if (format == "nes" || console == Console::NES) {
                 consider(best, make_result(Console::NES, ContainerKind::CartridgeFolder, "nes",
                                            path, 100,
@@ -129,6 +151,14 @@ DetectionResult detect_folder(const fs::path& path) {
                 consider(best, make_result(Console::MegaDrive, ContainerKind::CartridgeFolder,
                                            "megadrive", path, 100,
                                            {"header.json describes a Mega Drive / Genesis cartridge"}));
+            } else if (format == "exefs") {
+                consider(best, make_result(Console::Nintendo3DS, ContainerKind::CartridgeFolder,
+                                           "exefs", path, 100,
+                                           {"header.json describes a Nintendo 3DS ExeFS"}));
+            } else if (format == "romfs") {
+                consider(best, make_result(Console::Nintendo3DS, ContainerKind::CartridgeFolder,
+                                           "romfs", path, 100,
+                                           {"header.json describes a Nintendo 3DS RomFS"}));
             }
         } catch (const Error&) {
         }
@@ -151,6 +181,31 @@ DetectionResult detect_folder(const fs::path& path) {
                 consider(best, make_result(Console::NDS, ContainerKind::CartridgeFolder, "nds",
                                            path, 100,
                                            {"repacker.json marks an unpacked Nintendo DS ROM"}));
+            } else if (format == "gb") {
+                consider(best, make_result(Console::GameBoy, ContainerKind::CartridgeFolder, "gb",
+                                           path, 100,
+                                           {"repacker.json marks an unpacked Game Boy ROM"}));
+            } else if (format == "gba") {
+                consider(best, make_result(Console::GBA, ContainerKind::CartridgeFolder, "gba",
+                                           path, 100,
+                                           {"repacker.json marks an unpacked GBA ROM"}));
+            } else if (format == "snes") {
+                consider(best, make_result(Console::SNES, ContainerKind::CartridgeFolder, "snes",
+                                           path, 100,
+                                           {"repacker.json marks an unpacked SNES ROM"}));
+            } else if (format == "mode2") {
+                const Console console = console_from_string(metadata.get_string("console"));
+                consider(best, make_result(console == Console::Unknown ? Console::ISO9660 : console,
+                                           ContainerKind::DiscFolder, "mode2", path, 100,
+                                           {"repacker.json marks an unpacked Mode2/2352 disc"}));
+            } else if (format == "exefs") {
+                consider(best, make_result(Console::Nintendo3DS, ContainerKind::CartridgeFolder,
+                                           "exefs", path, 100,
+                                           {"repacker.json marks an unpacked 3DS ExeFS"}));
+            } else if (format == "romfs") {
+                consider(best, make_result(Console::Nintendo3DS, ContainerKind::CartridgeFolder,
+                                           "romfs", path, 100,
+                                           {"repacker.json marks an unpacked 3DS RomFS"}));
             } else if (format == "nes") {
                 consider(best, make_result(Console::NES, ContainerKind::CartridgeFolder, "nes",
                                            path, 100,
@@ -172,6 +227,24 @@ DetectionResult detect_folder(const fs::path& path) {
         exists_in(path, "arm7.bin") && directory_in(path, "data")) {
         consider(best, make_result(Console::NDS, ContainerKind::CartridgeFolder, "nds", path, 98,
                                    {"header.bin + arm9.bin + arm7.bin + data/"}));
+    }
+    if (exists_in(path, "header.json") && exists_in(path, "rom.bin")) {
+        try {
+            const Json header = Json::parse(read_text_file(path / "header.json"));
+            const std::string format = header.get_string("format");
+            if (format == "gb") {
+                consider(best, make_result(Console::GameBoy, ContainerKind::CartridgeFolder, "gb",
+                                           path, 90, {"header.json + rom.bin (Game Boy)"}));
+            } else if (format == "gba") {
+                consider(best, make_result(Console::GBA, ContainerKind::CartridgeFolder, "gba",
+                                           path, 90,
+                                           {"header.json + rom.bin (Game Boy Advance)"}));
+            } else if (format == "snes") {
+                consider(best, make_result(Console::SNES, ContainerKind::CartridgeFolder, "snes",
+                                           path, 90, {"header.json + rom.bin (SNES)"}));
+            }
+        } catch (const Error&) {
+        }
     }
     if (exists_in(path, "header.json") && exists_in(path, "prg.bin") &&
         exists_in(path, "chr.bin")) {
@@ -365,6 +438,43 @@ DetectionResult detect_file(const fs::path& path) {
         }
     }
 
+    if (extension == ".gb" || extension == ".gbc") {
+        if (is_gameboy_image(prefix)) {
+            consider(best, make_result(Console::GameBoy, ContainerKind::CartridgeImage, "gb",
+                                       path, 99, {"Game Boy header checksum"}));
+        } else {
+            consider(best, make_result(Console::GameBoy, ContainerKind::CartridgeImage, "gb",
+                                       path, 70, {"Game Boy ROM extension"}));
+        }
+    }
+
+    if (extension == ".gba") {
+        if (is_gba_image(prefix)) {
+            consider(best, make_result(Console::GBA, ContainerKind::CartridgeImage, "gba", path,
+                                       99, {"GBA fixed byte and complement checksum"}));
+        } else {
+            consider(best, make_result(Console::GBA, ContainerKind::CartridgeImage, "gba", path,
+                                       70, {"GBA ROM extension"}));
+        }
+    }
+
+    if (extension == ".sfc" || extension == ".smc" || extension == ".fig") {
+        const ByteBuffer snes_prefix = read_prefix(path, 0x500000);
+        try {
+            const SnesHeader header = detect_snes_header(snes_prefix);
+            consider(best, make_result(Console::SNES, ContainerKind::CartridgeImage, "snes", path,
+                                       99,
+                                       {std::string("SNES ") +
+                                            snes_mapping_name(header.mapping) + " header",
+                                        header.copier_header ? "512-byte copier header"
+                                                             : "header at 0x" +
+                                                                   std::to_string(header.header_offset)}));
+        } catch (const Error&) {
+            consider(best, make_result(Console::SNES, ContainerKind::CartridgeImage, "snes", path,
+                                       60, {"SNES ROM extension"}));
+        }
+    }
+
     if (extension == ".nes" || is_ines_image(prefix)) {
         if (is_ines_image(prefix)) {
             try {
@@ -395,6 +505,43 @@ DetectionResult detect_file(const fs::path& path) {
         }
     }
 
+    if (extension == ".cue" && is_mode2_cue(path)) {
+        try {
+            const ByteBuffer bin_prefix = read_prefix(mode2_cue_bin_path(path), kProbeSize);
+            if (is_mode2_2352(bin_prefix)) {
+                const std::string text = bin_prefix.to_string();
+                Console console = Console::ISO9660;
+                if (text.find("BOOT2 =") != std::string::npos) console = Console::PS2;
+                else if (text.find("BOOT =") != std::string::npos) console = Console::PS1;
+                consider(best, make_result(console, ContainerKind::DiscImage, "mode2", path, 99,
+                                           {"CUE MODE2/2352 track",
+                                            console == Console::PS2 ? "SYSTEM.CNF BOOT2 ="
+                                                                    : "SYSTEM.CNF BOOT ="}));
+            }
+        } catch (const Error&) {
+        }
+    }
+
+    if (extension == ".bin" && is_mode2_2352(prefix)) {
+        const std::string text = prefix.to_string();
+        Console console = Console::ISO9660;
+        if (text.find("BOOT2 =") != std::string::npos) console = Console::PS2;
+        else if (text.find("BOOT =") != std::string::npos) console = Console::PS1;
+        consider(best, make_result(console, ContainerKind::DiscImage, "mode2", path, 99,
+                                   {"raw Mode2/2352 sectors",
+                                    console == Console::PS2 ? "SYSTEM.CNF BOOT2 ="
+                                                            : "SYSTEM.CNF BOOT ="}));
+    }
+
+    if ((extension == ".exefs" || extension == ".exefs.bin") && is_exefs_image(prefix)) {
+        consider(best, make_result(Console::Nintendo3DS, ContainerKind::CartridgeImage, "exefs",
+                                   path, 99, {"ExeFS header"}));
+    }
+    if ((extension == ".romfs" || extension == ".romfs.bin") && is_romfs_image(prefix)) {
+        consider(best, make_result(Console::Nintendo3DS, ContainerKind::CartridgeImage, "romfs",
+                                   path, 99, {"IVFC/RomFS header"}));
+    }
+
     if (extension == ".md" || extension == ".gen" ||
         (extension == ".bin" && is_megadrive_image(prefix))) {
         if (is_megadrive_image(prefix)) {
@@ -408,7 +555,12 @@ DetectionResult detect_file(const fs::path& path) {
         }
     }
 
-    if (extension == ".iso" || extension == ".xiso") {
+    if ((extension == ".iso" || extension == ".gcm") && is_gamecube_image(prefix)) {
+        consider(best, make_result(Console::GameCube, ContainerKind::DiscImage, "gamecube", path,
+                                   99, {"GameCube boot.bin magic 0xC2339F3D"}));
+    }
+
+    if (extension == ".iso" || extension == ".xiso" || extension == ".gcm") {
         const bool xiso_magic = prefix.size() >= 0x10800 && prefix.starts_with(0x10000,
                                                                                "MICROSOFT*XBOX*MEDIA");
         const bool iso_magic = prefix.size() >= kIsoPvdOffset + 2048 &&
@@ -434,9 +586,9 @@ DetectionResult detect_file(const fs::path& path) {
             consider(best, make_result(console == Console::Unknown ? Console::ISO9660 : console,
                                        ContainerKind::DiscImage, "iso9660", path,
                                        console == Console::Unknown ? 90 : 97, evidence));
-        } else if (extension == ".iso") {
+        } else if (extension == ".iso" || extension == ".gcm") {
             consider(best, make_result(Console::Unknown, ContainerKind::DiscImage, "unknown", path,
-                                       30, {"unrecognized .iso image"}));
+                                       30, {"unrecognized disc image"}));
         }
     }
 
@@ -460,6 +612,9 @@ std::string console_code(Console console) {
     case Console::Nintendo3DS: return "3DS";
     case Console::Dreamcast: return "Dreamcast";
     case Console::Saturn: return "Saturn";
+    case Console::GameBoy: return "GB";
+    case Console::GBA: return "GBA";
+    case Console::SNES: return "SNES";
     case Console::NES: return "NES";
     case Console::N64: return "N64";
     case Console::MegaDrive: return "MegaDrive";
@@ -485,6 +640,9 @@ std::string console_name(Console console) {
     case Console::Nintendo3DS: return "Nintendo 3DS";
     case Console::Dreamcast: return "Sega Dreamcast";
     case Console::Saturn: return "Sega Saturn";
+    case Console::GameBoy: return "Nintendo Game Boy / Game Boy Color";
+    case Console::GBA: return "Nintendo Game Boy Advance (GBA)";
+    case Console::SNES: return "Super Nintendo Entertainment System (SNES)";
     case Console::NES: return "Nintendo Entertainment System (NES)";
     case Console::N64: return "Nintendo 64 (N64)";
     case Console::MegaDrive: return "Sega Mega Drive / Genesis";
@@ -520,6 +678,9 @@ std::string format_for_console(Console console) {
     case Console::Nintendo3DS: return "3ds";
     case Console::Dreamcast: return "dreamcast";
     case Console::Saturn: return "saturn";
+    case Console::GameBoy: return "gb";
+    case Console::GBA: return "gba";
+    case Console::SNES: return "snes";
     case Console::NES: return "nes";
     case Console::N64: return "n64";
     case Console::MegaDrive: return "megadrive";

@@ -4,8 +4,15 @@
 #include "repacker/cartridge/nes.h"
 #include "repacker/cartridge/n64.h"
 #include "repacker/cartridge/megadrive.h"
+#include "repacker/cartridge/gb.h"
+#include "repacker/cartridge/gba.h"
+#include "repacker/cartridge/snes.h"
 #include "repacker/disc/iso9660.h"
 #include "repacker/disc/xiso.h"
+#include "repacker/disc/gamecube.h"
+#include "repacker/disc/mode2.h"
+#include "repacker/disc/exefs.h"
+#include "repacker/disc/romfs.h"
 #include "repacker/error.h"
 #include "repacker/path_utils.h"
 #include "repacker/version.h"
@@ -30,7 +37,8 @@ std::vector<std::string> collect_files(const fs::path& root) {
 
 bool is_cartridge_console(Console console) {
     return console == Console::NDS || console == Console::NES || console == Console::N64 ||
-           console == Console::MegaDrive;
+           console == Console::MegaDrive || console == Console::GameBoy ||
+           console == Console::GBA || console == Console::SNES;
 }
 
 std::uint64_t total_bytes(const fs::path& root, const std::vector<std::string>& files) {
@@ -75,7 +83,7 @@ void update_repacker_json(const fs::path& output, const DetectionResult& detecti
             metadata = Json::object();
         }
     }
-    if (metadata.get_string("format").empty()) metadata.set("format", detection.format);
+    if (!detection.format.empty()) metadata.set("format", detection.format);
     metadata.set("console", console_code(detection.console));
     metadata.set("kind", kind_name(folder_kind));
     metadata.set("tool", kToolName);
@@ -125,9 +133,25 @@ OperationResult unpack_path(const fs::path& input, const fs::path& output,
 
     switch (result.detection.console) {
     case Console::NDS: unpack_nds(input, output, options.progress); break;
+    case Console::GameBoy: unpack_gameboy(input, output, options.progress); break;
+    case Console::GBA: unpack_gba(input, output, options.progress); break;
+    case Console::SNES: unpack_snes(input, output, options.progress); break;
     case Console::NES: unpack_nes(input, output, options.progress); break;
     case Console::N64: unpack_n64(input, output, options.progress); break;
     case Console::MegaDrive: unpack_megadrive(input, output, options.progress); break;
+    case Console::GameCube: unpack_gamecube(input, output, options.progress); break;
+    case Console::Nintendo3DS:
+        if (result.detection.format == "exefs") {
+            unpack_exefs(input, output, options.progress);
+        } else if (result.detection.format == "romfs") {
+            unpack_romfs(input, output, options.progress);
+        } else {
+            throw DelegationError(
+                "d3dse",
+                "Nintendo 3DS exefs/romfs trees must be rebuilt with d3dse (or makerom) into a "
+                "CCI/CIA; RePacker handles standalone ExeFS and RomFS containers natively.");
+        }
+        break;
     case Console::PS1:
     case Console::PS2:
     case Console::PSP:
@@ -135,7 +159,9 @@ OperationResult unpack_path(const fs::path& input, const fs::path& output,
     case Console::ISO9660:
     case Console::XISO:
     case Console::Xbox:
-        if (result.detection.format == "xiso") {
+        if (result.detection.format == "mode2") {
+            unpack_mode2(input, output, options.progress);
+        } else if (result.detection.format == "xiso") {
             unpack_xiso(input, output, options.progress);
         } else {
             unpack_iso9660(input, output, options.progress);
@@ -146,7 +172,8 @@ OperationResult unpack_path(const fs::path& input, const fs::path& output,
     }
 
     update_repacker_json(output, result.detection, input.filename().string(),
-                         is_cartridge_console(result.detection.console)
+                         result.detection.kind == ContainerKind::CartridgeImage ||
+                                 is_cartridge_console(result.detection.console)
                              ? ContainerKind::CartridgeFolder
                              : ContainerKind::DiscFolder);
 
@@ -176,6 +203,15 @@ OperationResult pack_path(const fs::path& input, const fs::path& output,
     case Console::NDS:
         pack_nds(input, output, options.progress);
         break;
+    case Console::GameBoy:
+        pack_gameboy(input, output, options.progress);
+        break;
+    case Console::GBA:
+        pack_gba(input, output, options.progress);
+        break;
+    case Console::SNES:
+        pack_snes(input, output, options.progress);
+        break;
     case Console::NES:
         pack_nes(input, output, options.progress);
         break;
@@ -185,11 +221,30 @@ OperationResult pack_path(const fs::path& input, const fs::path& output,
     case Console::MegaDrive:
         pack_megadrive(input, output, options.progress);
         break;
+    case Console::GameCube:
+        pack_gamecube(input, output, options.progress);
+        break;
+    case Console::Nintendo3DS:
+        if (result.detection.format == "exefs") {
+            pack_exefs(input, output, options.progress);
+        } else if (result.detection.format == "romfs") {
+            pack_romfs(input, output, options.progress);
+        } else {
+            throw DelegationError(
+                "d3dse",
+                "Nintendo 3DS exefs/romfs trees must be rebuilt with d3dse (or makerom) into a "
+                "CCI/CIA; RePacker handles standalone ExeFS and RomFS containers natively.");
+        }
+        break;
     case Console::PS1:
     case Console::PS2:
     case Console::PSP:
     case Console::ISO9660:
-        pack_iso9660(input, output, options.progress);
+        if (result.detection.format == "mode2") {
+            pack_mode2(input, output, options.progress);
+        } else {
+            pack_iso9660(input, output, options.progress);
+        }
         break;
     case Console::Xbox:
     case Console::XISO:
@@ -205,16 +260,10 @@ OperationResult pack_path(const fs::path& input, const fs::path& output,
             "wudtool",
             "Wii U Loadiine folders need wudtool/JWUDTool plus the disc key to rebuild a WUD/WUX "
             "image; RePacker does not ship or guess keys.");
-    case Console::Nintendo3DS:
-        throw DelegationError(
-            "d3dse",
-            "Nintendo 3DS exefs/romfs trees must be rebuilt with d3dse (or makerom) into a "
-            "CCI/CIA; RePacker does not handle 3DS crypto.");
-    case Console::GameCube:
     case Console::Wii:
         throw DelegationError(
             "wit",
-            "GameCube/Wii disc folders use a proprietary filesystem; rebuild them with wit "
+            "Wii disc folders use a proprietary encrypted filesystem; rebuild them with wit "
             "(Wiimms ISO Tools), then use 'repacker unpack' for ISO9660 images.");
     case Console::Dreamcast:
     case Console::Saturn:

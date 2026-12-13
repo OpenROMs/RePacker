@@ -34,7 +34,7 @@ void make_ps3(TempDir& temp) {
 
 } // namespace
 
-TEST_CASE("Pack dispatch delegates PS3, Wii U, 3DS, GameCube and Sega folders") {
+TEST_CASE("Pack dispatch delegates PS3, Wii U, 3DS and Sega folders") {
     TempDir ps3("dispatch-ps3");
     make_ps3(ps3);
     CHECK(delegation_tool([&] { repacker::pack_path(ps3.path(), ps3 / "out.iso"); },
@@ -53,18 +53,6 @@ TEST_CASE("Pack dispatch delegates PS3, Wii U, 3DS, GameCube and Sega folders") 
     write_bytes(three_ds / "exheader.bin", std::vector<std::uint8_t>(0x400, 0));
     CHECK(delegation_tool([&] { repacker::pack_path(three_ds.path(), three_ds / "out.3ds"); },
                           "d3dse"));
-
-    TempDir gamecube("dispatch-gc");
-    std::vector<std::uint8_t> boot(0x20, 0);
-    boot[0x1C] = 0xC2;
-    boot[0x1D] = 0x33;
-    boot[0x1E] = 0x9F;
-    boot[0x1F] = 0x3D;
-    write_bytes(gamecube / "sys/boot.bin", boot);
-    write_bytes(gamecube / "sys/main.dol", std::vector<std::uint8_t>(0x40, 0));
-    testutil::write_bytes(gamecube / "files/x.bin", std::vector<std::uint8_t>(4, 0));
-    CHECK(delegation_tool([&] { repacker::pack_path(gamecube.path(), gamecube / "out.iso"); },
-                          "wit"));
 
     TempDir dreamcast("dispatch-dc");
     write_text(dreamcast / "IP.BIN", "SEGA SEGAKATANA SEGA ENTERPRISES");

@@ -4,8 +4,10 @@
 fingerprints unpacked console folders, unpacks disc images and classic cartridge ROMs
 into editable trees, and packs them back into clean, bootable images.
 
-`v1.1.0` adds NES (iNES 1.0 and NES 2.0), Nintendo 64 (`.z64`/`.n64`/`.v64`) and Sega
-Mega Drive / Genesis cartridges on top of the v1.0.0 disc and Nintendo DS foundation.
+`v1.2.0` adds Game Boy / Game Boy Color, Game Boy Advance and SNES cartridges, native
+GameCube ISO support, raw PlayStation Mode2/2352 BIN/CUE images, and native Nintendo
+3DS ExeFS / RomFS (IVFC) containers on top of the v1.0.0 disc, Nintendo DS, NES, N64 and
+Mega Drive foundation.
 
 - **Language:** C++17
 - **License:** GPL-3.0
@@ -26,10 +28,12 @@ Mega Drive / Genesis cartridges on top of the v1.0.0 disc and Nintendo DS founda
 | PlayStation 3 (PS3) | `PS3_GAME/PARAM.SFO` + `PS3_DISC.SFB` | Delegates to `pstools` |
 | Xbox | `default.xbe` | Rebuilds XDVDFS (`.xiso`) |
 | Xbox 360 | `default.xex` | Delegates (Xbox 360 image tools) |
-| GameCube | `sys/boot.bin` + `sys/main.dol` + `files/`, magic `0xC2339F3D` | Delegates to `wit` |
+| GameCube | `sys/boot.bin` + `sys/main.dol` + `files/`, magic `0xC2339F3D` | Rebuilds native GameCube ISO |
 | Wii | same layout, magic `0x5D1C9EA3` | Delegates to `wit` |
 | Wii U (Loadiine) | `code/*.rpx` + `content/` + `meta/` | Delegates to `wudtool` |
-| Nintendo 3DS | `exefs/` + `romfs/` + `exheader.bin` | Delegates to `d3dse` |
+| Nintendo 3DS (ExeFS) | `header.json` format `exefs` + `files/` | Rebuilds ExeFS |
+| Nintendo 3DS (RomFS) | `header.json` format `romfs` + `files/` | Rebuilds RomFS + IVFC |
+| Nintendo 3DS (CCI/CIA) | `exefs/` + `romfs/` + `exheader.bin` | Delegates to `d3dse` |
 | Dreamcast | `IP.BIN` (`SEGA SEGAKATANA`) or `1ST_READ.BIN` | Delegates to `gditools` |
 | Sega Saturn | boot header containing `SEGA SEGASATURN` | Delegates to `gditools` |
 | Nintendo DS | `header.bin` + `arm9.bin` + `arm7.bin` + `data/` | Rebuilds `.nds` |
@@ -44,10 +48,18 @@ Mega Drive / Genesis cartridges on top of the v1.0.0 disc and Nintendo DS founda
 | NES (`.nes`) | `NES\x1A` iNES / NES 2.0 header | Yes | Yes |
 | Nintendo 64 (`.z64`, `.n64`, `.v64`) | N64 byte-order magic | Yes | Yes |
 | Mega Drive / Genesis (`.md`, `.gen`, `.bin`) | `SEGA` header at `0x100` | Yes | Yes |
+| Game Boy / GBC (`.gb`, `.gbc`) | Nintendo logo / header checksum | Yes | Yes |
+| Game Boy Advance (`.gba`) | Nintendo logo / complement checksum | Yes | Yes |
+| SNES (`.sfc`, `.smc`) | LoROM/HiROM header at `0x7FC0`/`0xFFC0` | Yes | Yes |
+| GameCube (`.iso`, `.gcm`) | `0xC2339F3D` at `0x1C` | Yes | Yes |
+| PS1/PS2 Mode2 (`.bin`, `.cue`) | raw 2352-byte Mode 2 sectors | Yes | Yes |
+| 3DS ExeFS (`.exefs`) | ExeFS entry table | Yes | Yes |
+| 3DS RomFS (`.romfs`) | `IVFC` + `0x10000` type ID | Yes | Yes |
 
 PS1/PS2/PSP folders can be packed directly to ISO9660. Xbox folders can be packed
-directly to XDVDFS. Consoles that need keys, signatures or proprietary filesystems
-are intentionally delegated instead of guessed at (see below).
+directly to XDVDFS, GameCube folders to native GameCube ISO, and Mode2/2352 folders
+back to BIN+CUE. Consoles that need keys, signatures or proprietary encryption are
+intentionally delegated instead of guessed at (see below).
 
 ---
 
@@ -74,6 +86,10 @@ percentage, and the evidence it used.
 | `header.json` + `prg.bin` + `chr.bin` | NES |
 | `header.json` + `ipl3.bin` + `rom.bin` | Nintendo 64 |
 | `header.json` + `rom.bin` with a `SEGA` console name | Mega Drive / Genesis |
+| `header.json` + `rom.bin` (format `gb`, `gba`, `snes`) | Game Boy / GBA / SNES cartridge |
+| `header.json` format `exefs` + `files/` | 3DS ExeFS |
+| `header.json` format `romfs` + `files/` | 3DS RomFS |
+| `repacker.json` format `mode2` | Raw PS1/PS2 Mode2/2352 disc |
 | `repacker.json` / `header.json` | Unpacked folder metadata |
 
 ---
@@ -137,11 +153,25 @@ $ repacker unpack game.nds ./nds-folder
 $ repacker unpack game.nes ./nes-folder
 $ repacker unpack game.z64 ./n64-folder
 $ repacker unpack game.md ./md-folder
+$ repacker unpack game.gb ./gb-folder
+$ repacker unpack game.gba ./gba-folder
+$ repacker unpack game.sfc ./snes-folder
+$ repacker unpack game.gcm ./gamecube-folder
+$ repacker unpack game.cue ./ps1-folder
+$ repacker unpack game.exefs ./exefs-folder
+$ repacker unpack game.romfs ./romfs-folder
 $ repacker pack ./game-folder rebuilt.iso
 $ repacker pack ./nds-folder rebuilt.nds
 $ repacker pack ./nes-folder rebuilt.nes
 $ repacker pack ./n64-folder rebuilt.z64 --order v64
 $ repacker pack ./md-folder rebuilt.md
+$ repacker pack ./gb-folder rebuilt.gb
+$ repacker pack ./gba-folder rebuilt.gba
+$ repacker pack ./snes-folder rebuilt.sfc
+$ repacker pack ./gamecube-folder rebuilt.gcm
+$ repacker pack ./ps1-folder rebuilt.bin
+$ repacker pack ./exefs-folder rebuilt.exefs
+$ repacker pack ./romfs-folder rebuilt.romfs
 ```
 
 Progress is written to **stderr** as whole-percent lines:
@@ -191,6 +221,48 @@ PRG/CHR RAM and NVRAM sizes/shifts, miscellaneous ROM count, and the original 16
 updates the header automatically. NES 2.0 supports both the normal 16 KiB / 8 KiB unit
 notation and the exponent-multiplier notation. Unknown header bits are preserved
 through `header_hex`.
+
+---
+
+## Game Boy / Game Boy Color (`.gb`, `.gbc`)
+
+`repacker unpack game.gb out/` writes:
+
+```
+out/
+  header.json      # title, CGB flag, cartridge type, ROM/RAM size codes, region
+  rom.bin          # full ROM image
+```
+
+On repack RePacker recalculates the **header checksum** at `0x14D`, the **global
+checksum** at `0x14E-0x14F`, and the **ROM size code** at `0x148` from the actual
+`rom.bin` length. The Nintendo logo and all other header bytes are preserved.
+
+---
+
+## Game Boy Advance (`.gba`)
+
+`repacker unpack game.gba out/` writes `header.json` and `rom.bin`. On repack the
+**complement checksum** at `0xBD` and the **header checksum** at `0xBE` are rebuilt
+from the ROM header, so edited ROMs pass the BIOS checks.
+
+---
+
+## SNES (`.sfc`, `.smc`)
+
+`repacker unpack game.sfc out/` writes:
+
+```
+out/
+  header.json      # mapping, title, ROM size, RAM size, region, checksum fields
+  rom.bin          # ROM without a 512-byte copier header
+  copier_header.bin # optional 512-byte copier header
+```
+
+LoROM, HiROM, Ex-LoROM and Ex-HiROM are detected from the internal header. The 512-byte
+copier header used by `.smc` files is preserved separately. On repack RePacker writes
+the **checksum** and **complement** at `0xDC-0xDF` using the standard SNES sum, so
+modified ROMs verify cleanly.
 
 ---
 
@@ -246,6 +318,67 @@ header on repack.
 
 `.bin` files are only fingerprinted as Mega Drive when the `SEGA` header is present at
 `0x100`; `.md` and `.gen` files also use the extension as a hint.
+
+---
+
+## GameCube (`.iso`, `.gcm`)
+
+GameCube discs use Nintendo's proprietary filesystem, not ISO9660. RePacker parses it
+natively:
+
+```
+out/
+  sys/boot.bin       # 0x440-byte boot header
+  sys/bi2.bin        # 0x2000-byte BI2 region
+  sys/apploader.img  # apploader header + code + trailer
+  sys/main.dol       # boot DOL
+  sys/fst.bin        # original file string table
+  files/             # game files, directory tree preserved
+```
+
+On repack RePacker rebuilds the FST, places every file at an aligned offset, and
+patches the boot header's DOL/FST/user-area offsets. `files/` edits are therefore
+reflected in a bootable `.iso`/`.gcm` without an external `wit` install.
+
+---
+
+## PlayStation Mode2/2352 (`.bin`, `.cue`)
+
+`repacker unpack game.cue out/` (or a raw `.bin`) writes the ISO9660 tree plus:
+
+```
+out/
+  system_area.bin   # 16-sector ISO9660 system area
+  sectors.bin       # 32-byte metadata per raw sector (sync, header, subheader, form)
+  raw_form2.bin     # original Form 2 sectors (XA audio/video) preserved byte-for-byte
+  mode2.json        # sector count, Form 2 count, user-data offsets
+  repacker.json     # format: mode2
+```
+
+On repack RePacker rebuilds the 2048-byte ISO payload, wraps every sector in the
+2352-byte Mode 2 layout, preserves the original sector headers/subheaders, and
+recalculates the Yellow Book **EDC** and **ECC P/Q** fields for Form 1 sectors. A
+matching `.cue` sheet (`TRACK 01 MODE2/2352`) is written next to the output `.bin`.
+
+---
+
+## Nintendo 3DS ExeFS and RomFS
+
+Standalone ExeFS and RomFS containers are handled natively; CCI/CIA packaging still
+needs `d3dse`/`makerom`.
+
+**ExeFS** (`.exefs`) unpacks to `header.json` plus `files/code.bin`, `files/banner.bin`,
+`files/icon.bin`, and so on. Repacking rebuilds the 0x200-byte entry table and aligns
+each entry to 0x200.
+
+**RomFS** (`.romfs`) unpacks the IVFC-wrapped tree to `header.json` plus `files/`, with
+UTF-16LE names converted to UTF-8 paths. Repacking rebuilds:
+
+- the RomFS directory/file metadata and both hash tables
+- UTF-16LE names and parent/sibling/child links
+- the three-level **IVFC SHA-256 hash tree** (master hash, level 1, level 2)
+
+so edited RomFS trees remain readable by 3DS tools and the console.
 
 ---
 
@@ -307,8 +440,8 @@ with code `3` and names the tool:
 | --- | --- | --- |
 | PS3 | `pstools` | encrypted SELF/EDAT content |
 | Wii U | `wudtool` / `JWUDTool` | disc keys and WUD/WUX layout |
-| 3DS | `d3dse` / `makerom` | exefs/romfs crypto and CCI/CIA packaging |
-| GameCube / Wii | `wit` (Wiimms ISO Tools) | proprietary disc filesystem |
+| 3DS CCI/CIA | `d3dse` / `makerom` | encrypted CCI/CIA packaging (standalone ExeFS/RomFS are native) |
+| Wii | `wit` (Wiimms ISO Tools) | encrypted proprietary disc filesystem |
 | Dreamcast / Saturn | `gditools` / `mkisofs` | GD-ROM and Saturn layouts |
 
 The message tells you what to run; once you have a plain ISO9660 image, RePacker can
@@ -346,10 +479,19 @@ include/repacker/         public headers
   cartridge/nes.h         iNES / NES 2.0 header and cartridge data
   cartridge/n64.h         N64 byte order, IPL3 and CIC checksums
   cartridge/megadrive.h   Mega Drive / Genesis header and checksum
+  cartridge/gb.h          Game Boy / GBC header and checksums
+  cartridge/gba.h         GBA header and checksums
+  cartridge/snes.h        SNES mapping/header and checksum
   disc/iso9660.h          ISO9660 reader/writer
   disc/xiso.h             XDVDFS reader/writer
+  disc/gamecube.h         native GameCube filesystem
+  disc/mode2.h            raw Mode2/2352 BIN/CUE
+  disc/edcecc.h           Yellow Book EDC/ECC
+  disc/exefs.h            3DS ExeFS
+  disc/romfs.h            3DS RomFS + IVFC
   byte_buffer.h           bounds-checked byte buffer
   checksum.h              CRC32 and NDS CRC16
+  sha256.h                SHA-256 for IVFC
   fingerprint.h           console detection
   json.h                  dependency-free JSON
   repacker.h              unpack/pack dispatch API
@@ -365,13 +507,21 @@ tests/                    Catch2 round-trip and fingerprint tests
 The suite covers:
 
 - Every console folder fingerprint, plus packed `.iso`, `.xiso`, `.nds`, `.nes`,
-  `.z64`, `.n64`, `.v64`, `.md`, `.gen` and Mega Drive `.bin` detection
+  `.z64`, `.n64`, `.v64`, `.md`, `.gen`, `.gb`, `.gbc`, `.gba`, `.sfc`, `.smc`,
+  GameCube `.iso`/`.gcm`, Mode2 `.bin`/`.cue`, `.exefs` and `.romfs` detection
 - NES round trips for iNES 1.0 and NES 2.0, including trainer, misc data, mapper and
   mirroring flags, automatic PRG/CHR size updates, and exponent-multiplier sizes
 - N64 round trips in all three byte orders with CIC 6101/6102/6103/6105/6106 CRC1/CRC2
   reference values and IPL3-based CIC detection
 - Mega Drive round trips verifying the `0x18E` checksum, `0x1A4` ROM end address,
   title/serial/region edits and SRAM metadata
+- Game Boy / GBC round trips verifying header, global and ROM-size checksums
+- GBA round trips verifying the complement and header checksums
+- SNES round trips for LoROM/HiROM and 512-byte copier-header preservation
+- Native GameCube FST rebuild and file round trip
+- Mode2/2352 round trip with a Yellow Book EDC/ECC reference vector and BIN+CUE output
+- ExeFS entry-table round trip and RomFS directory/file rebuild with a three-level
+  IVFC SHA-256 hash-tree verification
 - ISO9660 round trip with nested folders, empty files, empty directories, and a
   preserved system area
 - XDVDFS round trip with nested folders, empty files, a preserved system area, and
@@ -394,14 +544,14 @@ $ ctest --test-dir build --output-on-failure
 - `.github/workflows/release.yml` packages the CLI, static library, headers, license
   and readme for the same five platforms and attaches them to the GitHub release.
 
-Tagging `v1.1.0` produces:
+Tagging `v1.2.0` produces:
 
 ```
-repacker-1.1.0-linux-x86_64.tar.gz
-repacker-1.1.0-linux-arm64.tar.gz
-repacker-1.1.0-macos-x86_64.tar.gz
-repacker-1.1.0-macos-arm64.tar.gz
-repacker-1.1.0-windows-x86_64.zip
+repacker-1.2.0-linux-x86_64.tar.gz
+repacker-1.2.0-linux-arm64.tar.gz
+repacker-1.2.0-macos-x86_64.tar.gz
+repacker-1.2.0-macos-arm64.tar.gz
+repacker-1.2.0-windows-x86_64.zip
 ```
 
 ---
@@ -413,8 +563,13 @@ repacker-1.1.0-windows-x86_64.zip
 - XDVDFS support targets standard single-partition Xbox game images.
 - NDS support assumes a standard NitroFS FNT/FAT layout. DSi-only extended headers are
   preserved byte-for-byte but not interpreted.
-- PS3, Wii U, 3DS, GameCube, Wii, Dreamcast and Saturn folder packing is delegated to
-  the tools listed above.
+- PS3, Wii U, 3DS CCI/CIA, Wii, Dreamcast and Saturn folder packing is delegated to
+  the tools listed above. Standalone GameCube, Mode2/2352, ExeFS and RomFS containers
+  are handled natively.
+- Mode2 Form 2 sectors are preserved from `raw_form2.bin`; editing their 2324-byte
+  payload is intentionally left to dedicated XA/STR tools.
+- RomFS support covers unencrypted standalone RomFS images, not encrypted CCI/CIA
+  partitions. ExeFS supports up to 10 entries, matching the format limit.
 - NES exponent-multiplier sizes are supported, but odd ROM sizes must be padded to a
   representable size.
 - N64 CRC calculation assumes the standard 1 MiB IPL3 checksum window; ROMs smaller

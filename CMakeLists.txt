@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(repacker VERSION 1.1.0 LANGUAGES CXX)
+project(repacker VERSION 1.2.0 LANGUAGES CXX)
 
 option(REPACKER_BUILD_TESTS "Build the Catch2 test suite" ON)
 
@@ -19,8 +19,17 @@ set(REPACKER_SOURCES
     src/cartridge/nes.cpp
     src/cartridge/n64.cpp
     src/cartridge/megadrive.cpp
+    src/cartridge/gb.cpp
+    src/cartridge/gba.cpp
+    src/cartridge/snes.cpp
     src/disc/iso9660.cpp
     src/disc/xiso.cpp
+    src/disc/gamecube.cpp
+    src/disc/mode2.cpp
+    src/disc/edcecc.cpp
+    src/disc/exefs.cpp
+    src/disc/romfs.cpp
+    src/sha256.cpp
     src/repacker.cpp
 )
 
@@ -74,8 +83,14 @@ if(BUILD_TESTING AND REPACKER_BUILD_TESTS)
         tests/test_fingerprint.cpp
         tests/test_iso9660.cpp
         tests/test_xiso.cpp
+        tests/test_gamecube.cpp
+        tests/test_mode2.cpp
+        tests/test_3ds.cpp
         tests/test_nds.cpp
         tests/test_nes.cpp
+        tests/test_gb.cpp
+        tests/test_gba.cpp
+        tests/test_snes.cpp
         tests/test_n64.cpp
         tests/test_megadrive.cpp
         tests/test_cartridge_fingerprint.cpp
